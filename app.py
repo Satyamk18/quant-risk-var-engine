@@ -10,6 +10,7 @@ Run locally:
 
 from __future__ import annotations
 
+import math
 import tempfile
 
 import pandas as pd
@@ -18,8 +19,10 @@ import streamlit as st
 from config import Config
 from data import DataError
 from ui_adapter import (
+    default_shocks_for_tickers,
     load_market_data,
     normalize_weights,
+    parse_tickers,
     render_plots,
     run_risk_analysis,
     summary_csv_bytes,
@@ -42,12 +45,32 @@ def _cached_load_data(
     return load_market_data(tickers, start, end, snapshot_path, offline)
 
 
+def _initial_int_weights(tickers: tuple[str, ...], defaults: Config) -> list[int]:
+    """Return default integer percent weights summing to exactly 100."""
+    if tickers == defaults.tickers:
+        return [int(round(w * 100)) for w in defaults.weights]
+    n = len(tickers)
+    base = 100 // n
+    rem = 100 - base * n
+    return [base + (1 if i < rem else 0) for i in range(n)]
+
+
+def _auto_balance_state(tickers: tuple[str, ...]) -> None:
+    """Scale current slider weights in session_state to sum to exactly 100."""
+    raw = [int(st.session_state.get(f"w_{t}", 0)) for t in tickers]
+    norm = normalize_weights(raw)
+    rounded = [int(round(w * 100)) for w in norm]
+    rounded[-1] += 100 - sum(rounded)
+    for t, val in zip(tickers, rounded):
+        st.session_state[f"w_{t}"] = max(0, min(100, val))
+
+
 def main() -> None:
     defaults = Config()
 
     st.title("Portfolio VaR & Stress Testing Dashboard")
     st.caption(
-        "Optional interactive UI layered over the unchanged Quant Risk CLI backend "
+        "Optional interactive UI layered over the Quant Risk CLI backend "
         "(VaR/ES shown as positive $ losses; scenario P&L is signed)."
     )
 
@@ -61,6 +84,24 @@ def main() -> None:
         )
         offline = source_choice == "Offline snapshot"
 
+        raw_tickers = st.text_input(
+            "Tickers (comma-separated)",
+            value=", ".join(defaults.tickers),
+            help="Enter 2 or more US equity tickers. Custom tickers require Live Yahoo Finance mode.",
+        )
+        try:
+            tickers = parse_tickers(raw_tickers, min_count=2)
+        except ValueError as exc:
+            st.error(str(exc))
+            return
+
+        if offline and not set(tickers).issubset(set(defaults.tickers)):
+            st.warning(
+                "Offline snapshot only contains AAPL, GOOGL, MSFT. "
+                "Switch Market Data Source to **Live Yahoo Finance** to load custom tickers."
+            )
+            return
+
         portfolio_value = st.number_input(
             "Portfolio Value ($)",
             min_value=100_000.0,
@@ -70,35 +111,53 @@ def main() -> None:
             format="%.0f",
         )
 
-        st.subheader("Weights (auto-normalized)")
-        raw_w = [
-            st.slider(ticker, min_value=0, max_value=100, value=int(w * 100), step=1)
-            for ticker, w in zip(defaults.tickers, defaults.weights)
-        ]
+        st.subheader("Weights (must sum to 100%)")
+        init_weights = _initial_int_weights(tickers, defaults)
+        for t, init_val in zip(tickers, init_weights):
+            key = f"w_{t}"
+            if key not in st.session_state:
+                st.session_state[key] = init_val
 
-        try:
-            weights = normalize_weights(raw_w)
-            weight_summary = " | ".join(
-                f"{t}: {w * 100:.1f}%" for t, w in zip(defaults.tickers, weights)
+        raw_w = [
+            st.slider(t, min_value=0, max_value=100, step=1, key=f"w_{t}")
+            for t in tickers
+        ]
+        total_pct = int(sum(raw_w))
+
+        if total_pct == 100:
+            st.success(f"Total weight: {total_pct}%")
+        else:
+            st.error(f"Weights must sum to 100% (currently {total_pct}%).")
+            st.button(
+                "Auto-balance to 100%",
+                on_click=_auto_balance_state,
+                args=(tickers,),
+                disabled=(total_pct == 0),
+                use_container_width=True,
             )
-            st.caption(f"Effective weights — {weight_summary}")
-        except ValueError as exc:
-            st.error(str(exc))
             return
+
+        weights = tuple(w / 100.0 for w in raw_w)
 
         st.divider()
         st.subheader("Stress Scenarios & Parameters")
+        k = len(tickers)
+        rho_min = math.ceil((-1.0 / (k - 1) + 0.01) * 100.0) / 100.0
         rho = st.slider(
             "Correlation Spike (rho)",
-            min_value=-0.45,
+            min_value=float(rho_min),
             max_value=1.00,
-            value=float(defaults.corr_spike_rho),
+            value=float(max(rho_min, min(1.0, defaults.corr_spike_rho))),
             step=0.05,
         )
-        shock_preset = st.selectbox(
-            "Custom Shock Preset",
-            options=["Default assignment shocks", "Tech drawdown (-10%)", "Custom"],
-        )
+
+        base_shocks = default_shocks_for_tickers(tickers)
+        shock_options = list(base_shocks.keys())
+        preset_options = ["Default scenarios"] + (
+            ["Tech drawdown (-10%)"] if "Tech drawdown" in shock_options else []
+        ) + ["Custom"]
+        shock_preset = st.selectbox("Shock Preset", options=preset_options)
+
         if shock_preset == "Custom":
             custom_shocks = tuple(
                 st.slider(
@@ -107,18 +166,19 @@ def main() -> None:
                     max_value=10.0,
                     value=-8.0,
                     step=0.5,
+                    key=f"shock_{t}",
                 )
                 / 100.0
-                for t in defaults.tickers
+                for t in tickers
             )
             scenario_shocks = {
-                **defaults.scenario_shocks,
+                **base_shocks,
                 "Custom shock": custom_shocks,
             }
         elif shock_preset == "Tech drawdown (-10%)":
-            scenario_shocks = {"Tech drawdown": (-0.10, -0.10, -0.10)}
+            scenario_shocks = {"Tech drawdown": tuple(-0.10 for _ in tickers)}
         else:
-            scenario_shocks = dict(defaults.scenario_shocks)
+            scenario_shocks = base_shocks
 
         backtest_window = st.slider(
             "Rolling Backtest Window (days)",
@@ -136,11 +196,13 @@ def main() -> None:
             help="500,000 matches the CLI default exactly; 100,000 updates faster.",
         )
         seed = int(
-            st.number_input("Random Seed", min_value=0, max_value=100_000, value=defaults.seed, step=1)
+            st.number_input(
+                "Random Seed", min_value=0, max_value=100_000, value=defaults.seed, step=1
+            )
         )
 
     config = Config(
-        tickers=defaults.tickers,
+        tickers=tickers,
         weights=weights,
         portfolio_value=float(portfolio_value),
         start=defaults.start,
@@ -169,7 +231,8 @@ def main() -> None:
         return
 
     st.caption(
-        f"Data: **{report.data_source}** | {report.first_date} → {report.last_date} "
+        f"Portfolio: **{' / '.join(f'{t} {w*100:.0f}%' for t, w in zip(config.tickers, config.weights))}** "
+        f"| Data: **{report.data_source}** | {report.first_date} → {report.last_date} "
         f"| {report.n_returns:,} daily returns | Seed: `{config.seed}` "
         f"| MC Simulations: `{config.mc_simulations:,}`"
     )

@@ -69,5 +69,20 @@ def test_cli_overrides_parse() -> None:
 
 
 def test_cli_custom_tickers_mismatched_default_shocks_raises() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="--shocks"):
         parse_args(["--tickers", "AAPL,MSFT", "--weights", "0.5,0.5"])
+
+
+def test_cli_custom_tickers_with_matching_shocks() -> None:
+    cfg = parse_args(
+        [
+            "--tickers",
+            "AAPL,MSFT",
+            "--weights",
+            "0.6,0.4",
+            "--shocks=-0.08,-0.06",
+        ]
+    )
+    assert cfg.tickers == ("AAPL", "MSFT")
+    assert cfg.weights == (0.6, 0.4)
+    assert cfg.scenario_shocks == {"Custom shock": (-0.08, -0.06)}

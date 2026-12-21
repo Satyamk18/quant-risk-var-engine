@@ -10,11 +10,29 @@ import pytest
 
 from config import Config
 from ui_adapter import (
+    default_shocks_for_tickers,
     normalize_weights,
+    parse_tickers,
     render_plots,
     run_risk_analysis,
     summary_csv_bytes,
 )
+
+
+def test_parse_tickers_valid_and_invalid() -> None:
+    assert parse_tickers(" aapl , googl, msft ") == ("AAPL", "GOOGL", "MSFT")
+    with pytest.raises(ValueError, match="at least one"):
+        parse_tickers(" , , ")
+    with pytest.raises(ValueError, match="Duplicate"):
+        parse_tickers("AAPL, MSFT, aapl")
+    with pytest.raises(ValueError, match="at least 2"):
+        parse_tickers("AAPL")
+
+
+def test_default_shocks_for_tickers_scales_with_count() -> None:
+    assert len(default_shocks_for_tickers(("AAPL", "GOOGL", "MSFT"))["2008-style equity shock"]) == 3
+    two = default_shocks_for_tickers(("AAPL", "MSFT"))
+    assert len(next(iter(two.values()))) == 2
 
 
 def test_normalize_weights_scales_to_one() -> None:
