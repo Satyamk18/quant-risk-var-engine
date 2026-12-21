@@ -1,0 +1,29 @@
+Section,Metric,Value
+VaR/ES,Historical (95%),26595.045529726634
+VaR/ES,Historical (99%),44694.414280355064
+VaR/ES,Parametric (95%),28265.20806749466
+VaR/ES,Parametric (99%),39976.02316687974
+VaR/ES,Monte Carlo (95%),27029.083488289685
+VaR/ES,Monte Carlo (99%),38742.18438749513
+VaR/ES,Parametric ES (95%),35445.711236774725
+VaR/ES,Parametric ES (99%),45799.111390926395
+VaR/ES,Historical ES (95%),39521.83943724441
+VaR/ES,Historical ES (99%),61539.08782637103
+Stress Scenario,2008-style equity shock ($),-71500.00000000001
+Stress Scenario,Tech drawdown ($),-100000.0
+Correlation Spike,Baseline VaR ($) (95%),28265.20806749466
+Correlation Spike,Baseline VaR ($) (99%),39976.02316687974
+Correlation Spike,Stressed VaR ($) (95%),30025.119475852774
+Correlation Spike,Stressed VaR ($) (99%),42465.09945686071
+Correlation Spike,Increase (%) (95%),6.226422972566175
+Correlation Spike,Increase (%) (99%),6.22642297256616
+Backtest,Tested days (95%),1259.0
+Backtest,Breaches (95%),72.0
+Backtest,Breach rate (95%),0.057188244638602066
+Backtest,Kupiec LR (95%),1.3115024858174138
+Backtest,Kupiec p-value (95%),0.2521228022310643
+Backtest,Tested days (99%),1259.0
+Backtest,Breaches (99%),22.0
+Backtest,Breach rate (99%),0.017474185861795076
+Backtest,Kupiec LR (99%),5.80936460815343
+Backtest,Kupiec p-value (99%),0.015941052851670467
