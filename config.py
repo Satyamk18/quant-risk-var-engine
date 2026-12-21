@@ -120,7 +120,7 @@ class Config:
             if len(shocks) != k:
                 raise ValueError(
                     f"Scenario '{name}' has {len(shocks)} shocks, expected {k} "
-                    f"to match tickers {self.tickers}. Please provide matching shocks."
+                    f"to match tickers {self.tickers}. Pass matching shocks with --shocks."
                 )
 
 
@@ -212,6 +212,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=defaults.snapshot_path,
         help="Path to CSV price snapshot cache (default: data/prices_snapshot.csv)",
     )
+    parser.add_argument(
+        "--shocks",
+        type=_parse_float_tuple,
+        default=None,
+        help="Optional comma-separated fractional 1-day shocks aligned to --tickers (use '=' for negative values, e.g. --shocks=-0.08,-0.06)",
+    )
     return parser
 
 
@@ -225,6 +231,12 @@ def parse_args(argv: Sequence[str] | None = None) -> Config:
         A validated ``Config`` instance.
     """
     args = build_parser().parse_args(argv)
+    defaults = Config()
+    scenario_shocks = (
+        {"Custom shock": args.shocks}
+        if args.shocks is not None
+        else dict(defaults.scenario_shocks)
+    )
     config = Config(
         tickers=args.tickers,
         weights=args.weights,
@@ -235,6 +247,7 @@ def parse_args(argv: Sequence[str] | None = None) -> Config:
         mc_simulations=args.simulations,
         seed=args.seed,
         corr_spike_rho=args.rho,
+        scenario_shocks=scenario_shocks,
         snapshot_path=args.snapshot_path,
         output_dir=args.output_dir,
         offline=args.offline,

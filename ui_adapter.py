@@ -60,6 +60,45 @@ class RiskReport:
     var_results: dict[str, dict[float, float]]
 
 
+def parse_tickers(raw: str, min_count: int = 2) -> tuple[str, ...]:
+    """Parse and validate a comma-separated string of equity ticker symbols.
+
+    Args:
+        raw: Comma-separated tickers, e.g. ``"AAPL, GOOGL, MSFT"``.
+        min_count: Minimum number of distinct tickers required (default 2).
+
+    Returns:
+        Tuple of uppercase, deduplicated ticker symbols.
+
+    Raises:
+        ValueError: If empty, fewer than ``min_count``, or duplicates are found.
+    """
+    tokens = [t.strip().upper() for t in raw.split(",") if t.strip()]
+    if not tokens:
+        raise ValueError("Please enter at least one ticker symbol (e.g. AAPL, GOOGL, MSFT).")
+    seen: set[str] = set()
+    dups: list[str] = []
+    for t in tokens:
+        if t in seen and t not in dups:
+            dups.append(t)
+        seen.add(t)
+    if dups:
+        raise ValueError(f"Duplicate ticker(s) not allowed: {', '.join(dups)}.")
+    if len(tokens) < min_count:
+        raise ValueError(
+            f"Please enter at least {min_count} tickers for portfolio risk & correlation analysis."
+        )
+    return tuple(tokens)
+
+
+def default_shocks_for_tickers(tickers: Sequence[str]) -> dict[str, tuple[float, ...]]:
+    """Return sensible default stress scenarios sized to ``len(tickers)``."""
+    defaults = Config().scenario_shocks
+    if len(tickers) == len(Config().tickers):
+        return dict(defaults)
+    return {"Tech drawdown": tuple(-0.10 for _ in tickers)}
+
+
 def normalize_weights(raw_weights: Sequence[float]) -> tuple[float, ...]:
     """Normalize non-negative slider values so they sum exactly to 1.0.
 
