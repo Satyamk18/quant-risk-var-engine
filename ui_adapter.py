@@ -60,6 +60,103 @@ class RiskReport:
     var_results: dict[str, dict[float, float]]
 
 
+POPULAR_TICKERS: dict[str, str] = {
+    # Mega-cap Tech
+    "AAPL": "Apple Inc.",
+    "GOOGL": "Alphabet Inc. (Class A)",
+    "GOOG": "Alphabet Inc. (Class C)",
+    "MSFT": "Microsoft Corp.",
+    "AMZN": "Amazon.com Inc.",
+    "META": "Meta Platforms Inc.",
+    "NVDA": "NVIDIA Corp.",
+    "TSLA": "Tesla Inc.",
+    "AVGO": "Broadcom Inc.",
+    "ORCL": "Oracle Corp.",
+    "CRM": "Salesforce Inc.",
+    "ADBE": "Adobe Inc.",
+    "INTC": "Intel Corp.",
+    "AMD": "Advanced Micro Devices Inc.",
+    "NFLX": "Netflix Inc.",
+    "CSCO": "Cisco Systems Inc.",
+    "IBM": "IBM Corp.",
+    "QCOM": "Qualcomm Inc.",
+    # Financials
+    "JPM": "JPMorgan Chase & Co.",
+    "BAC": "Bank of America Corp.",
+    "GS": "Goldman Sachs Group Inc.",
+    "MS": "Morgan Stanley",
+    "WFC": "Wells Fargo & Co.",
+    "BRK-B": "Berkshire Hathaway Inc. (B)",
+    "V": "Visa Inc.",
+    "MA": "Mastercard Inc.",
+    # Healthcare & Consumer
+    "JNJ": "Johnson & Johnson",
+    "UNH": "UnitedHealth Group Inc.",
+    "PFE": "Pfizer Inc.",
+    "LLY": "Eli Lilly and Co.",
+    "PG": "Procter & Gamble Co.",
+    "KO": "Coca-Cola Co.",
+    "PEP": "PepsiCo Inc.",
+    "WMT": "Walmart Inc.",
+    "COST": "Costco Wholesale Corp.",
+    "HD": "Home Depot Inc.",
+    "DIS": "Walt Disney Co.",
+    # Energy & Industrials
+    "XOM": "Exxon Mobil Corp.",
+    "CVX": "Chevron Corp.",
+    "CAT": "Caterpillar Inc.",
+    "BA": "Boeing Co.",
+    # Broad ETFs
+    "SPY": "SPDR S&P 500 ETF Trust",
+    "QQQ": "Invesco QQQ Trust (Nasdaq-100)",
+    "IWM": "iShares Russell 2000 ETF",
+    "TLT": "iShares 20+ Year Treasury Bond ETF",
+    "GLD": "SPDR Gold Shares",
+}
+
+
+def ticker_option_label(ticker: str) -> str:
+    """Format a ticker symbol as ``'TICKER — Company Name'`` when known."""
+    t = ticker.strip().upper()
+    name = POPULAR_TICKERS.get(t)
+    return f"{t} — {name}" if name else t
+
+
+def extract_tickers_from_selection(
+    selected_labels: Sequence[str],
+    custom_raw: str = "",
+    min_count: int = 2,
+) -> tuple[str, ...]:
+    """Combine multiselect labels and optional custom tickers into a unique tuple.
+
+    Raises:
+        ValueError: If no tickers are selected or fewer than ``min_count`` unique tickers remain.
+    """
+    combined: list[str] = []
+    seen: set[str] = set()
+
+    for label in selected_labels:
+        symbol = label.split("—", 1)[0].strip().upper()
+        if symbol and symbol not in seen:
+            seen.add(symbol)
+            combined.append(symbol)
+
+    if custom_raw.strip():
+        for raw_tok in custom_raw.split(","):
+            symbol = raw_tok.strip().upper()
+            if symbol and symbol not in seen:
+                seen.add(symbol)
+                combined.append(symbol)
+
+    if not combined:
+        raise ValueError("Please select at least one stock from the list or add a custom ticker.")
+    if len(combined) < min_count:
+        raise ValueError(
+            f"Please select at least {min_count} tickers for portfolio risk & correlation analysis."
+        )
+    return tuple(combined)
+
+
 def parse_tickers(raw: str, min_count: int = 2) -> tuple[str, ...]:
     """Parse and validate a comma-separated string of equity ticker symbols.
 
