@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Sequence
@@ -66,18 +67,20 @@ class Config:
                 f"Number of weights ({len(self.weights)}) must match "
                 f"number of tickers ({k})."
             )
+        if any(not math.isfinite(w) for w in self.weights):
+            raise ValueError("All weights must be finite numbers.")
         if abs(sum(self.weights) - 1.0) > 1e-8:
             raise ValueError(
                 f"Weights must sum to 1.0 (tolerance 1e-8), got {sum(self.weights):.10f}."
             )
-        if self.portfolio_value <= 0:
+        if not math.isfinite(self.portfolio_value) or self.portfolio_value <= 0:
             raise ValueError(
-                f"portfolio_value must be positive, got {self.portfolio_value}."
+                f"portfolio_value must be finite and positive, got {self.portfolio_value}."
             )
         if not self.conf_levels:
             raise ValueError("At least one confidence level must be provided.")
         for conf in self.conf_levels:
-            if not (0.0 < conf < 1.0):
+            if not math.isfinite(conf) or not (0.0 < conf < 1.0):
                 raise ValueError(
                     f"Confidence level must lie in (0, 1), got {conf}."
                 )
@@ -103,6 +106,10 @@ class Config:
                 f"mc_simulations must be >= 1000, got {self.mc_simulations}."
             )
 
+        if not math.isfinite(self.corr_spike_rho):
+            raise ValueError(
+                f"corr_spike_rho must be finite, got {self.corr_spike_rho}."
+            )
         if k >= 2:
             lower = -1.0 / (k - 1)
             if not (lower < self.corr_spike_rho <= 1.0):
@@ -121,6 +128,10 @@ class Config:
                 raise ValueError(
                     f"Scenario '{name}' has {len(shocks)} shocks, expected {k} "
                     f"to match tickers {self.tickers}. Pass matching shocks with --shocks."
+                )
+            if any(not math.isfinite(s) for s in shocks):
+                raise ValueError(
+                    f"Scenario '{name}' contains non-finite shock value(s): {shocks}."
                 )
 
 

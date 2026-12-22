@@ -127,10 +127,10 @@ def main() -> None:
 
         st.subheader("Weights (must sum to 100%)")
         init_weights = _initial_int_weights(tickers, defaults)
-        for t, init_val in zip(tickers, init_weights):
-            key = f"w_{t}"
-            if key not in st.session_state:
-                st.session_state[key] = init_val
+        if st.session_state.get("last_tickers") != tickers:
+            for t, init_val in zip(tickers, init_weights):
+                st.session_state[f"w_{t}"] = init_val
+            st.session_state["last_tickers"] = tickers
 
         raw_w = [
             st.slider(t, min_value=0, max_value=100, step=1, key=f"w_{t}")
@@ -243,6 +243,11 @@ def main() -> None:
     except (DataError, ValueError) as exc:
         st.error(f"Error: {exc}")
         return
+
+    if report.data_source == "Local snapshot (fallback)":
+        st.warning(
+            "Live Yahoo Finance fetch failed — displaying cached snapshot data instead."
+        )
 
     st.caption(
         f"Portfolio: **{' / '.join(f'{t} {w*100:.0f}%' for t, w in zip(config.tickers, config.weights))}** "

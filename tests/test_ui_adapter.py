@@ -30,6 +30,8 @@ def test_ticker_option_label_and_extract() -> None:
         extract_tickers_from_selection([], "")
     with pytest.raises(ValueError, match="at least 2"):
         extract_tickers_from_selection([ticker_option_label("AAPL")], "")
+    with pytest.raises(ValueError, match="Invalid ticker symbol"):
+        extract_tickers_from_selection([ticker_option_label("AAPL")], "!!!")
 
 
 def test_parse_tickers_valid_and_invalid() -> None:

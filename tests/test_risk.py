@@ -127,3 +127,13 @@ def test_risk_input_validation() -> None:
         parametric_var(np.array([0.4, 0.3, 0.3]), cov, conf=0.95, value=1_000_000.0)
     with pytest.raises(ValueError):
         monte_carlo_var(mu, non_psd, w, conf=0.95, value=1_000_000.0, n=1000, seed=42)
+
+
+def test_parametric_var_with_nonzero_mu() -> None:
+    w = np.array([1.0])
+    cov = np.array([[0.02**2]])
+    mu = np.array([0.001])
+    v = 1_000_000.0
+    var_zero = parametric_var(w, cov, 0.95, v, mu=None)
+    var_mean = parametric_var(w, cov, 0.95, v, mu=mu)
+    assert var_zero - var_mean == pytest.approx(1_000.0, abs=1e-6)
