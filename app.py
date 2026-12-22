@@ -19,13 +19,15 @@ import streamlit as st
 from config import Config
 from data import DataError
 from ui_adapter import (
+    POPULAR_TICKERS,
     default_shocks_for_tickers,
+    extract_tickers_from_selection,
     load_market_data,
     normalize_weights,
-    parse_tickers,
     render_plots,
     run_risk_analysis,
     summary_csv_bytes,
+    ticker_option_label,
 )
 
 st.set_page_config(
@@ -70,8 +72,8 @@ def main() -> None:
 
     st.title("Portfolio VaR & Stress Testing Dashboard")
     st.caption(
-        "Optional interactive UI layered over the Quant Risk CLI backend "
-        "(VaR/ES shown as positive $ losses; scenario P&L is signed)."
+        "Interactive 1-day Value-at-Risk (VaR), Expected Shortfall, and stress-testing engine "
+        "for US equity portfolios. VaR/ES are reported as positive USD losses; scenario P&L is signed."
     )
 
     with st.sidebar:
@@ -84,13 +86,25 @@ def main() -> None:
         )
         offline = source_choice == "Offline snapshot"
 
-        raw_tickers = st.text_input(
-            "Tickers (comma-separated)",
-            value=", ".join(defaults.tickers),
-            help="Enter 2 or more US equity tickers. Custom tickers require Live Yahoo Finance mode.",
+        all_options = [ticker_option_label(t) for t in POPULAR_TICKERS]
+        default_labels = [ticker_option_label(t) for t in defaults.tickers]
+        selected_labels = st.multiselect(
+            "Select Stocks (search by ticker or company)",
+            options=all_options,
+            default=default_labels,
+            placeholder="Type e.g. NVDA, Apple, JPM, SPY...",
+            help="Type a ticker or company name to filter. Custom tickers require Live Yahoo Finance mode.",
+        )
+        custom_tickers_raw = st.text_input(
+            "Add other ticker(s) (optional)",
+            value="",
+            placeholder="e.g. PLTR, SNOW",
+            help="Comma-separated symbols not listed above.",
         )
         try:
-            tickers = parse_tickers(raw_tickers, min_count=2)
+            tickers = extract_tickers_from_selection(
+                selected_labels, custom_tickers_raw, min_count=2
+            )
         except ValueError as exc:
             st.error(str(exc))
             return

@@ -11,12 +11,25 @@ import pytest
 from config import Config
 from ui_adapter import (
     default_shocks_for_tickers,
+    extract_tickers_from_selection,
     normalize_weights,
     parse_tickers,
     render_plots,
     run_risk_analysis,
     summary_csv_bytes,
+    ticker_option_label,
 )
+
+
+def test_ticker_option_label_and_extract() -> None:
+    assert ticker_option_label("aapl") == "AAPL — Apple Inc."
+    assert ticker_option_label("PLTR") == "PLTR"
+    selected = [ticker_option_label("AAPL"), ticker_option_label("NVDA")]
+    assert extract_tickers_from_selection(selected, "pltr, nvda") == ("AAPL", "NVDA", "PLTR")
+    with pytest.raises(ValueError, match="at least one"):
+        extract_tickers_from_selection([], "")
+    with pytest.raises(ValueError, match="at least 2"):
+        extract_tickers_from_selection([ticker_option_label("AAPL")], "")
 
 
 def test_parse_tickers_valid_and_invalid() -> None:
