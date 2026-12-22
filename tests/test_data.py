@@ -94,3 +94,50 @@ def test_compute_returns_length() -> None:
     prices = _make_sample_prices()
     returns = compute_returns(prices)
     assert len(returns) == len(prices) - 1
+
+
+def test_clean_prices_deduplicates_dates() -> None:
+    tickers = ("AAPL", "GOOGL", "MSFT")
+    df = _make_sample_prices(tickers)
+    dup = pd.concat([df, df.iloc[[1]]])
+    cleaned = clean_prices(dup, tickers)
+    assert len(cleaned) == len(df)
+    assert not cleaned.index.duplicated().any()
+
+
+def test_load_snapshot_slices_date_range(tmp_path: Path) -> None:
+    from data import load_snapshot
+
+    tickers = ("AAPL", "GOOGL", "MSFT")
+    base = _make_sample_prices(tickers)
+    snap = tmp_path / "prices.csv"
+    base.to_csv(snap)
+
+    start_s = base.index[1].strftime("%Y-%m-%d")
+    end_s = base.index[3].strftime("%Y-%m-%d")
+    sliced = load_snapshot(snap, tickers, start_s, end_s)
+    assert len(sliced) == 3
+    assert sliced.index.min() == base.index[1]
+    assert sliced.index.max() == base.index[3]
+
+
+def test_fetch_prices_save_snapshot_false_preserves_disk(tmp_path: Path) -> None:
+    tickers = ("AAPL", "GOOGL", "MSFT")
+    base = _make_sample_prices(tickers)
+    cols = pd.MultiIndex.from_product([["Close"], list(tickers)])
+    raw = pd.DataFrame(index=base.index, columns=cols, dtype=float)
+    for t in tickers:
+        raw[("Close", t)] = base[t]
+
+    snap = tmp_path / "should_not_exist.csv"
+    with patch("yfinance.download", return_value=raw):
+        _, source = fetch_prices(
+            tickers=tickers,
+            start="2024-01-01",
+            end="2024-12-31",
+            snapshot_path=snap,
+            offline=False,
+            save_snapshot=False,
+        )
+    assert source == "Yahoo Finance (live)"
+    assert not snap.exists()

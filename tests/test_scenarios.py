@@ -108,3 +108,14 @@ def test_kupiec_pof_exact_and_zero_breaches() -> None:
     lr0, p0 = kupiec_pof(n_breaches=0, n_tests=100, p=0.05)
     assert np.isfinite(lr0) and lr0 > 0
     assert 0.0 <= p0 <= 1.0
+
+    lr_all, p_all = kupiec_pof(n_breaches=100, n_tests=100, p=0.05)
+    assert np.isfinite(lr_all) and lr_all > 0
+    assert 0.0 <= p_all <= 1.0
+
+
+def test_rolling_backtest_too_short_raises() -> None:
+    dates = pd.bdate_range("2022-01-01", periods=80)
+    rets = pd.Series(np.zeros(80), index=dates)
+    with pytest.raises(ValueError, match="Not enough observations"):
+        rolling_backtest(rets, conf=0.95, value=1_000_000.0, window=50)

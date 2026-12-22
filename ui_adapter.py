@@ -7,6 +7,7 @@ code and directly testable with pytest. Reuses ``config``, ``data``, ``risk``,
 
 from __future__ import annotations
 
+import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -122,6 +123,19 @@ def ticker_option_label(ticker: str) -> str:
     return f"{t} — {name}" if name else t
 
 
+_TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,14}$")
+
+
+def _validate_ticker_symbol(symbol: str) -> str:
+    """Validate basic ticker syntax (letters, digits, dot, or hyphen; max 15 chars)."""
+    s = symbol.strip().upper()
+    if not _TICKER_RE.match(s):
+        raise ValueError(
+            f"Invalid ticker symbol '{symbol}'. Use letters/digits (e.g. AAPL, BRK-B)."
+        )
+    return s
+
+
 def extract_tickers_from_selection(
     selected_labels: Sequence[str],
     custom_raw: str = "",
@@ -130,21 +144,23 @@ def extract_tickers_from_selection(
     """Combine multiselect labels and optional custom tickers into a unique tuple.
 
     Raises:
-        ValueError: If no tickers are selected or fewer than ``min_count`` unique tickers remain.
+        ValueError: If invalid symbols, no tickers, or fewer than ``min_count`` remain.
     """
     combined: list[str] = []
     seen: set[str] = set()
 
     for label in selected_labels:
-        symbol = label.split("—", 1)[0].strip().upper()
-        if symbol and symbol not in seen:
+        symbol = _validate_ticker_symbol(label.split("—", 1)[0])
+        if symbol not in seen:
             seen.add(symbol)
             combined.append(symbol)
 
     if custom_raw.strip():
         for raw_tok in custom_raw.split(","):
-            symbol = raw_tok.strip().upper()
-            if symbol and symbol not in seen:
+            if not raw_tok.strip():
+                continue
+            symbol = _validate_ticker_symbol(raw_tok)
+            if symbol not in seen:
                 seen.add(symbol)
                 combined.append(symbol)
 
@@ -229,6 +245,7 @@ def load_market_data(
         end=end,
         snapshot_path=snapshot_path,
         offline=offline,
+        save_snapshot=False,
     )
     returns = compute_returns(prices)
     return prices, returns, source

@@ -172,6 +172,7 @@ def fetch_prices(
     end: str,
     snapshot_path: str | Path,
     offline: bool = False,
+    save_snapshot: bool = True,
 ) -> tuple[pd.DataFrame, str]:
     """Fetch daily adjusted close prices from Yahoo Finance, with snapshot fallback.
 
@@ -182,6 +183,8 @@ def fetch_prices(
             so one day is added automatically.
         snapshot_path: Local CSV path used to cache live downloads and serve fallbacks.
         offline: If True, skip the network call and load directly from ``snapshot_path``.
+        save_snapshot: If True (default), overwrite ``snapshot_path`` after a live fetch.
+            Set to False when fetching ad-hoc custom tickers so the default snapshot is preserved.
 
     Returns:
         A tuple ``(prices, source_label)`` where ``prices`` is the cleaned DataFrame
@@ -215,10 +218,11 @@ def fetch_prices(
         extracted = _extract_price_frame(raw, tickers)
         cleaned = clean_prices(extracted, tickers)
 
-        out_path = Path(snapshot_path)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        cleaned.to_csv(out_path)
-        logger.info("Saved %d price rows to snapshot '%s'.", len(cleaned), out_path)
+        if save_snapshot:
+            out_path = Path(snapshot_path)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            cleaned.to_csv(out_path)
+            logger.info("Saved %d price rows to snapshot '%s'.", len(cleaned), out_path)
         return cleaned, "Yahoo Finance (live)"
     except Exception as exc:
         logger.warning(

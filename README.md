@@ -40,16 +40,23 @@ python main.py --offline
 pytest -v tests
 ```
 
+All **64 unit and smoke tests** pass offline (including an end-to-end CLI smoke test in `tests/test_main.py`).
+
 ### Optional: Interactive Dashboard (UI)
 
-A minimal Streamlit dashboard (`app.py`) is included as a **separate, optional layer** over the unchanged CLI backend via `ui_adapter.py`. Core CLI runs and tests do not require Streamlit.
+A minimal Streamlit dashboard (`app.py`) is included as a **separate, optional layer** over the CLI backend via `ui_adapter.py`. Core CLI runs and tests do not require Streamlit.
+
+- **Live demo:** https://quant-risk-var-engine.streamlit.app/ *(deployed from the `deploy` branch, which adds `streamlit==1.69.0` to `requirements.txt`; `main` stays pure for core grading)*
 
 ```bash
 pip install -r requirements-ui.txt
 streamlit run app.py
 ```
 
-The dashboard starts in **Offline snapshot** mode by default and lets you interactively adjust portfolio value, auto-normalized weights, correlation spike (`rho`), stress shocks, rolling backtest window, Monte Carlo simulations, and random seed, plus download `summary.csv`.
+The dashboard starts in **Offline snapshot** mode by default and includes:
+- A searchable **ticker / company selector** (46 liquid US stocks & ETFs) plus an optional custom ticker input (live fetches never overwrite the cached default `AAPL, GOOGL, MSFT` snapshot).
+- Dynamic weight sliders with **strict sum-to-100% validation** and a one-click **Auto-balance to 100%** button (weights automatically reset to balanced defaults whenever the selected tickers change).
+- Interactive controls for portfolio value, correlation spike (`rho`), stress shock presets/sliders, rolling backtest window, Monte Carlo simulations, and random seed, plus a `summary.csv` download button.
 
 ### Optional CLI flags
 
@@ -64,6 +71,7 @@ The dashboard starts in **Offline snapshot** mode by default and lets you intera
 | `--simulations` | `500000` | Number of Monte Carlo scenarios |
 | `--window` | `250` | Rolling backtest window (trading days) |
 | `--rho` | `0.85` | Pairwise correlation for correlation spike |
+| `--shocks` | *(defaults)* | Optional fractional 1-day shocks aligned to `--tickers` (use `=` for negatives, e.g. `--shocks=-0.08,-0.06`) |
 | `--offline` | `False` | Skip live Yahoo Finance fetch and use snapshot |
 | `--output-dir` | `outputs` | Directory for CSVs and PNG plots |
 | `--snapshot-path` | `data/prices_snapshot.csv` | Path to cached price snapshot |
@@ -97,6 +105,7 @@ quant_risk_project/
 │   ├── conftest.py          # Seeded synthetic fixtures (tests only)
 │   ├── test_config.py       # Config validation and CLI tests
 │   ├── test_data.py         # Extraction, fallback, cleaning, return length tests
+│   ├── test_main.py         # End-to-end CLI smoke tests (offline, error exit codes)
 │   ├── test_risk.py         # VaR, ES, diversification, MC vs parametric, seed tests
 │   ├── test_scenarios.py    # Exact shocks, corr spike, no-look-ahead backtest, Kupiec
 │   └── test_ui_adapter.py   # UI adapter tests (no Streamlit server, no network)
@@ -114,6 +123,7 @@ quant_risk_project/
 - **Adjusted prices:** Daily prices are pulled with `auto_adjust=True` from Yahoo Finance so splits and dividends are reflected.
 - **Pinned date range:** `2019-01-01` to `2024-12-31` inclusive (first price observation `2019-01-02`, giving `1,509` daily returns from `2019-01-03` to `2024-12-31`).
 - **Sign convention:** VaR and Expected Shortfall are reported as **positive** dollar losses (e.g., `28,265` means a `$28,265` loss). Scenario **P&L** is **signed** (a loss is negative, e.g., `-71,500`).
+- **Weights convention:** The core CLI engine accepts any finite weights summing to `1.0` (including signed long/short books), whereas the interactive UI sliders restrict weights to long-only (`0–100%`) for simplicity.
 - **Mean handling:**
   - **Parametric VaR** uses the standard **zero-mean** formula ($z \cdot \sigma_p \cdot V$) by default.
   - **Monte Carlo VaR** uses the **sample mean vector** $\mu$ plus the sample covariance matrix $\Sigma$, matching the assignment specification directly. (An optional `mu` parameter is exposed on `parametric_var` so both can be compared on identical assumptions.)

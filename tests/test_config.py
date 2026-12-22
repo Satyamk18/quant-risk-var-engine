@@ -29,7 +29,11 @@ def test_default_config_validates() -> None:
         {"mc_simulations": 500},
         {"corr_spike_rho": 1.2},
         {"corr_spike_rho": -0.5},  # boundary -1/(3-1) is excluded
+        {"corr_spike_rho": float("nan")},
+        {"portfolio_value": float("inf")},
+        {"weights": (float("nan"), 0.5, 0.5)},
         {"scenario_shocks": {"bad": (-0.1, -0.1)}},  # shock length mismatch
+        {"scenario_shocks": {"bad_nan": (-0.1, float("nan"), -0.1)}},
     ],
 )
 def test_invalid_config_raises(kwargs: dict) -> None:
