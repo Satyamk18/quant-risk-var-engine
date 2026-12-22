@@ -1,5 +1,9 @@
 # Quant Risk Mini-Project: Portfolio VaR + Stress Testing
 
+> **Live Interactive App:** https://quant-risk-var-engine.streamlit.app/ *(wakes up in ~15–20s if idle)*
+> **GitHub Repository:** https://github.com/Satyamk18/quant-risk-var-engine
+> **Quick Run (no internet needed):** `python main.py --offline` | `pytest -v tests` *(64/64 passing)*
+
 ## 1. Overview
 
 This project implements a modular, reproducible risk engine for a 3-stock US equity portfolio (`AAPL`, `GOOGL`, `MSFT`, default notional `$1,000,000`, weights `40% / 35% / 25%`) using daily adjusted close prices from Yahoo Finance. It estimates 1-day Portfolio Value-at-Risk (VaR) and Expected Shortfall (ES / CVaR) at 95% and 99% confidence using Historical Simulation, Parametric (Variance–Covariance), and Monte Carlo methods. It also evaluates deterministic stress scenarios, a correlation-spike scenario (`rho = 0.85`), and a rolling 250-day Historical VaR breach backtest with Kupiec's POF test.
